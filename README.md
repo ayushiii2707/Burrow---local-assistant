@@ -71,6 +71,19 @@ Run these inside the `burrow` folder:
 | `node bin/burrow.js uninstall` | Stop it starting by itself. Your data stays in `~/.burrow` |
 | `npm start` | Run it by hand, without installing |
 
+## Research
+
+Text it "research the company Miko", "tell me everything about Ratan Tata" or "look into how caffeine affects sleep". It takes about 3 minutes. Burrow reads several pages and sends back a report with the main facts, the people, the money, the news and the problems, with a numbered source link for every line.
+
+Then carry on from there:
+
+- "It's for an interview", "for my college project" or "I want to buy one" shapes it for that: likely interview questions, project angles and an outline, or what to check before paying
+- "Go deeper", or "go deeper on funding", reads new pages
+- Ask a question about it, such as "who are their investors?"
+- If several companies share the name, it asks which one you mean
+
+Names and figures that aren't on the page they are credited to are thrown out, and it says when two sources disagree. It can still misread a page, so open the source before you rely on something important.
+
 ## Things to text it
 
 - Remind me to call the dentist tomorrow at 11am
@@ -124,6 +137,8 @@ Add local MCP servers to `~/.burrow/config.json`. Their actions ask first unless
 
 Only what a job needs: web searches and pages you ask for, email sent through your own Mail account, and WhatsApp or Telegram messages if you connect them. Burrow has no server, account or analytics.
 
+Searches go to [Parallel](https://parallel.ai), which is free for personal assistants and needs no account. It is sent your search words, not your messages, and [its terms](https://parallel.ai/customer-terms) let it keep them and use them to improve its service. To use DuckDuckGo instead, turn off "Better web search" under Connections. DuckDuckGo often stops Burrow with a human check. You can also set `searchUrl` in `~/.burrow/config.json` to your own SearXNG server, and then neither is used.
+
 Everything is in `~/.burrow`, readable only by your user. Passwords and chat keys are in the macOS Keychain. Under Connections you can download a copy or erase it all.
 
 ## Compared with Instinct
@@ -132,6 +147,7 @@ Everything is in `~/.burrow`, readable only by your user. Passwords and chat key
 | --- | --- |
 | Text it, memory, reminders, repeating jobs, follow-ups, morning brief | Yes |
 | Email, calendar, contacts | Yes, through the Mac's own apps. Add Gmail in System Settings > Internet Accounts |
+| Research with sources, follow-up questions and going deeper | Yes. Slower and less polished, because a small model on your Mac writes it |
 | Websites, shopping, bookings | Yes, but you approve the final step and pay yourself. Long multi-step jobs are unreliable with a small model |
 | Bank insights | From CSV statements you add, not a live bank link |
 | Calling businesses for you | No. It dials and gives you notes; you talk |
