@@ -6,6 +6,7 @@ import { chat, look } from './llm.js';
 import { tools, pick, spec, used } from './tools.js';
 import * as memory from './memory.js';
 import { pictureText } from './mac.js';
+import * as research from './research.js';
 
 export const bus = new EventEmitter();           // the web app and the chat channels listen here
 export const say = (thread, text, meta = {}) => { const m = addMessage(thread, 'assistant', text, meta); bus.emit('message', m); return m; };
@@ -143,11 +144,32 @@ async function oneMore(f, ctx, names, done) {
 }
 
 function finish(ctx, r) {
-  const text = r.text?.trim();
+  let text = r.text?.trim().replace(/\*\*([^*\n]+)\*\*/g, '*$1*');         // chat apps use single stars for bold
+  // Say where a web answer came from, using pages that really contain it.
+  const from = text && ctx.found && !r.approvals?.length && !/https?:/.test(text) ? research.backing(text, ctx.found) : [];
+  if (from.length) text += `\n\nSource${from.length > 1 ? 's' : ''}:\n${from.join('\n')}`;
   const trace = r.trace?.length ? { trace: r.trace } : {};
   if (text) say(ctx.thread, text, r.approvals?.length ? {} : trace);
   for (const a of r.approvals || []) say(ctx.thread, a.question, { approval: a.id, ...trace });
   return [text, ...(r.approvals || []).map(a => a.question)].filter(Boolean).join('\n\n');
+}
+
+// Research has its own path: many pages, checked facts and sources, which one quick search cannot give.
+async function lookInto(ctx, yes) {
+  const last = history(ctx.thread, 2)[0];
+  const fresh = research.asksResearch(ctx.userText) || research.picks(ctx.thread, ctx.userText);
+  const more = !fresh && (yes && last?.meta.research ? { deeper: true } : research.continues(ctx.thread, ctx.userText));
+  if (!fresh && !more) return false;
+  const about = fresh?.subject || research.current(ctx.thread).name;
+  say(ctx.thread, fresh ? `Looking into ${about}. I'm reading several sources, so give me about 3 minutes.` : `On it. I'm reading more about ${about}${more.focus ? ` (${more.focus})` : ''}. About 2 minutes.`);
+  const beat = setInterval(() => bus.emit('working', { thread: ctx.thread }), 4000);
+  bus.emit('working', { thread: ctx.thread });
+  try {
+    const out = fresh ? await research.start(ctx.thread, fresh) : await research.carryOn(ctx.thread, more);
+    audit(ctx.thread, 'research', fresh || more, out);
+    say(ctx.thread, out, { research: true });
+    return out;
+  } finally { clearInterval(beat); }
 }
 
 async function converse(ctx, extra = '') {
@@ -159,6 +181,9 @@ async function converse(ctx, extra = '') {
     if (h.meta.docs) ctx.untrusted = true;                                  // the file is still in front of the model
     return [...steps, { role: h.role, content: h.content.slice(0, 700) + (h.meta.docs || '') }];
   });
+  const known = research.background(ctx.thread, ctx.userText);
+  if (known) ctx.untrusted = true;                                          // strangers wrote those pages
+  extra += known;
   ctx.extra = extra;
   return loop(ctx, [{ role: 'system', content: systemPrompt(ctx, facts) }, ...past, { role: 'user', content: ctx.userText + extra + clock() }], names);
 }
@@ -185,6 +210,7 @@ export function receive({ thread, text = '', images = [], docs = '', group = fal
         if (hit) return await settleApproval(hit, !!yes);
         if (open.length > 1) return finish(ctx, { text: `Which one? ${open.map(a => `"${yes ? 'yes' : 'no'} ${a.id}" for ${a.summary.split('\n')[0]}`).join(', ')}` });
       }
+      if (text && !docs && !images.length) { const found = await lookInto(ctx, !!yes); if (found) return found; }
       let extra = docs;
       if (docs) ctx.untrusted = true;                                        // someone else may have written that file
       for (const i of images) {

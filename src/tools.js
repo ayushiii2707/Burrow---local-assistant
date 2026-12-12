@@ -182,7 +182,7 @@ export const tools = {
   web_search: {
     d: 'Search the web for current information', p: { query: str('search words') }, r: ['query'], core: true, group: true, reads: ['untrusted'],
     confirm: (a, ctx) => (ctx.private ? `Search the web for "${a.query}"?\n\nI'm checking because I was just reading your private information.` : null),
-    run: async a => { const r = await browser.search(a.query); return r.length ? r.map(x => `${x.title}\n${x.url}\n${x.text}`).join('\n\n') : 'No results.'; },
+    run: async (a, ctx) => { const r = await browser.search(a.query); (ctx.found ??= []).push(...r.slice(0, 6)); return r.length ? r.slice(0, 6).map(x => `${x.title}\n${x.url}\n${x.text.slice(0, 700)}`).join('\n\n') : 'No results.'; },
   },
   open_page: {
     d: "Open a web page in Burrow's browser and read it", p: { url: str('web address') }, r: ['url'], when: /https?:|www\.|\.(com|in|org|net|io)\b|open|site|website|page|book|order|buy|shop|find|compare|flight|train|hotel|restaurant|weather/i, reads: ['untrusted'],

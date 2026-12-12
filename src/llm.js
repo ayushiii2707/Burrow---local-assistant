@@ -30,8 +30,8 @@ export async function chat(messages, { tools, format, temperature = 0.1, maxToke
   const r = await call('/api/chat', { model: config.chatModel, stream: false, messages, tools, format, keep_alive: '15m', options: { num_ctx: config.contextTokens, temperature, num_predict: maxTokens } });
   return r.message;
 }
-export async function askJSON(prompt, schema) {
-  const m = await chat([{ role: 'user', content: prompt }], { format: schema, temperature: 0, maxTokens: 400 });
+export async function askJSON(prompt, schema, maxTokens = 400) {
+  const m = await chat([{ role: 'user', content: prompt }], { format: schema, temperature: 0, maxTokens });
   return JSON.parse(m.content);
 }
 export async function embed(text) {
