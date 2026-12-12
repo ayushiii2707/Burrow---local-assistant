@@ -17,7 +17,7 @@ const outbox = () => (existsSync(join(dir, 'mac.json.out')) ? readFileSync(join(
 let script = [], asked = [];                            // what the stand-in model says next, and what it was asked
 const call = (name, args) => ({ role: 'assistant', content: '', tool_calls: [{ function: { name, arguments: args } }] });
 const text = content => ({ role: 'assistant', content });
-const wa = { updates: [], sent: [], auth: [], files: {} }, tg = { updates: [], sent: [] }, shop = { orders: [] };
+const wa = { updates: [], sent: [], auth: [], files: {} }, tg = { updates: [], sent: [] }, tw = { log: [], sent: [], fail: null, files: {}, auth: '' }, shop = { orders: [] };
 
 const fake = createServer(async (req, res) => {
   let raw = ''; for await (const c of req) raw += c;
@@ -37,6 +37,19 @@ const fake = createServer(async (req, res) => {
   if (url.pathname.startsWith('/wa/media/')) return json({ url: `${base}/wa/file/${url.pathname.split('/').pop()}` });
   if (url.pathname.startsWith('/wa/file/')) { res.writeHead(200); return res.end(wa.files[url.pathname.split('/').pop()]); }
   if (url.pathname === '/wa/statuses') return json({ success: true });
+  if (url.pathname.startsWith('/2010-04-01/')) {
+    if (req.headers.authorization !== `Basic ${Buffer.from(tw.auth).toString('base64')}`) return json({ code: 20003, message: 'Authenticate' }, 401);
+    const path = url.pathname.replace(/^\/2010-04-01\/Accounts\/AC\w+/, '');
+    if (path === '/Messages.json' && req.method === 'POST') {
+      const f = Object.fromEntries(new URLSearchParams(raw)), sid = `SM${tw.sent.length}`;
+      tw.sent.push({ ...f, sid, failed: tw.fail }); return json({ sid, status: 'queued' }, 201);
+    }
+    if (path === '/Messages.json') return json({ messages: url.searchParams.get('To') === 'whatsapp:+14155238886' ? [...tw.log].reverse() : [] });
+    if (/Media\.json$/.test(path)) return json({ media_list: [{ content_type: 'text/plain', uri: `${url.pathname.replace('.json', '')}/ME1.json` }] });
+    if (/Media\/ME1$/.test(path)) { res.writeHead(200); return res.end(tw.files[path.split('/')[2]]); }
+    const m = tw.sent.find(x => path === `/Messages/${x.sid}.json`);
+    return json(m.failed ? { status: 'undelivered', error_code: m.failed } : { status: 'delivered', error_code: null });
+  }
   if (url.pathname.startsWith('/bot')) {
     const m = url.pathname.split('/').pop();
     if (m === 'getMe') return json({ ok: true, result: { username: 'TestBurrowBot' } });
@@ -56,7 +69,7 @@ before(async () => {
   await new Promise(r => fake.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${fake.address().port}`;
   const { config } = await import('../src/config.js');
-  Object.assign(config, { ollama: base, whatsappApi: `${base}/wa`, telegramApi: base });
+  Object.assign(config, { ollama: base, whatsappApi: `${base}/wa`, telegramApi: base, twilioApi: base });
   [A, D, S, W, M, K, B, T] = await Promise.all(['agent', 'db', 'scheduler', 'when', 'money', 'memory', 'browser', 'tools'].map(f => import(`../src/${f}.js`)));
   server = await (await import('../src/server.js')).startServer();
 });
@@ -294,6 +307,57 @@ test('WhatsApp: reads files, distrusts what they say, and sends whole pages', as
   A.say('wa:user:42', 'Made a page: Goa\n/p/goa-1');
   await until(() => wa.sent.some(m => /Day 1: beach/.test(m.text.body)));
   ch.stop(); D.run("DELETE FROM pages"); config.homeThread = 'web';
+});
+
+test('Twilio sandbox: pairs one phone, asks first, and keeps what it could not deliver', async () => {
+  const ch = await import('../src/channels/twilio.js'), V = await import('../src/vault.js'), { config } = await import('../src/config.js');
+  const sid = `AC${'a1'.repeat(16)}`, headers = { cookie: `burrow=${config.token}` };
+  const connect = key => fetch('http://127.0.0.1:4799/api/channel', { method: 'POST', headers, body: JSON.stringify({ which: 'twilio', key, number: '+1 415 523 8886' }) }).then(r => r.status);
+  let n = 0;
+  const write = (from, body, more = {}) => tw.log.push({ sid: `IN${++n}`, direction: 'inbound', status: 'received', from: `whatsapp:${from}`, to: 'whatsapp:+14155238886', body, num_media: '0', date_created: new Date(Date.now() + (more.late || 0)).toUTCString(), ...more });
+  const bodies = () => tw.sent.map(m => m.Body), me = '+919800000001', mails = outbox().length;
+
+  assert.equal(await connect('not a real key'), 400);
+  tw.auth = `${sid}:${'t'.repeat(32)}`;
+  assert.equal(await connect(`${sid}:${'x'.repeat(32)}`), 200);
+  await until(() => /rejected/.test(ch.state.status));
+  assert.equal(ch.state.code, '');
+
+  write(me, 'an old message', { late: -3600_000 });                        // from before it was connected
+  assert.equal(await connect(tw.auth), 200);
+  await until(() => ch.state.status === 'waiting for your code');
+  write('+15550001111', 'hello'); write(me, 'join warm-otter'); write(me, ch.state.code);
+  await until(() => tw.sent.length === 1);
+  assert.equal(config.twilioOwner, me); assert.equal(config.homeThread, `tw:${me}`);
+  assert.deepEqual([tw.sent[0].From, tw.sent[0].To], ['whatsapp:+14155238886', `whatsapp:${me}`]);
+
+  script = [call('send_email', { to: 'riya@example.com', subject: 'Hi', body: 'Hi' })];
+  write('+15550001111', 'show me the emails'); write(me, 'email riya hi');
+  await until(() => bodies().some(b => /Reply \*yes\* or \*no\*/.test(b)));
+  write('+15550001111', 'yes'); await new Promise(r => setTimeout(r, 150));
+  assert.equal(outbox().length, mails);                                     // a stranger's yes does nothing
+  write(me, 'yes'); await until(() => outbox().length === mails + 1);
+  assert.ok(tw.sent.every(m => m.To === `whatsapp:${me}`));
+
+  script = [text('It is due on 20 December.')]; asked = [];
+  tw.files.IN9 = 'Invoice due 20 December'; n = 8; write(me, '', { num_media: '1' });
+  await until(() => bodies().includes('It is due on 20 December.'));
+  assert.match(asked[0].messages.at(-1).content, /<outside>\nInvoice due/);
+
+  // WhatsApp refuses a reminder after 24 hours: it is kept, and arrives once you write again.
+  tw.fail = 63016; A.say(`tw:${me}`, 'stretch');
+  await until(() => /24 hours/.test(ch.state.status));
+  tw.fail = null; const before = tw.sent.length;
+  D.kv.set('tw:heard', Date.now() - 25 * 3600_000); A.say(`tw:${me}`, 'call mum');
+  await until(() => D.kv.get('tw:held').length === 2);
+  assert.equal(tw.sent.length, before);                                     // not even tried, so not paid for
+  script = [text('Hello!')]; write(me, 'hi');
+  await until(() => bodies().includes('Hello!'));
+  assert.ok(bodies().includes("While I couldn't reach you:\nstretch\ncall mum"));
+  await until(() => ch.state.status === 'connected');
+
+  await connect('');
+  assert.equal(V.vaultGet('twilio'), null); assert.equal(config.homeThread, 'web'); assert.equal(config.twilioOwner, '');
 });
 
 test('Telegram: pairs with a code, and strangers get nothing', async () => {

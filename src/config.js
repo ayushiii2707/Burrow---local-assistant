@@ -27,6 +27,9 @@ const defaults = {
   stayAwake: false,                 // keep this Mac awake while it is plugged in
   searchUrl: '',                    // optional SearXNG address; empty = DuckDuckGo
   telegramOwner: '',
+  twilioOwner: '',
+  twilioNumber: '+14155238886',     // Twilio's shared sandbox number
+  twilioApi: 'https://api.twilio.com',
   telegramApi: 'https://api.telegram.org',
   whatsappApi: 'https://api.whatsapp.com/agent/v1',
   homeThread: 'web',                // where proactive messages go
