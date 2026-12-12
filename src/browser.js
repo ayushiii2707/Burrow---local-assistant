@@ -97,7 +97,7 @@ const SNAPSHOT = (maxText, maxItems) => {
   const main = document.querySelector('main,[role=main],article') || document.body;
   let text = (main?.innerText || '').replace(/\n\s*\n+/g, '\n').trim();
   if (text.length < 200) text = (document.body?.innerText || '').replace(/\n\s*\n+/g, '\n').trim();
-  const blocked = !!document.querySelector('iframe[src*="recaptcha"][src*="bframe"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"]') || /verify (that )?you are (a )?human|unusual traffic|are you a robot/i.test(text.slice(0, 1500));
+  const blocked = !!document.querySelector('iframe[src*="recaptcha"][src*="bframe"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"]') || /verify (that )?you are (a )?human|unusual traffic|are you a robot|bots use duckduckgo/i.test(text.slice(0, 2500));
   return { url: location.href, title: document.title, text: text.slice(0, maxText), items, blocked };
 };
 
@@ -193,19 +193,44 @@ export async function fillLogin(username, password) {
   }, username, password);
 }
 
-export async function search(query) {
-  if (config.searchUrl) {
-    const r = await fetch(`${config.searchUrl.replace(/\/$/, '')}/search?format=json&q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(15_000) });
-    return (await r.json()).results.slice(0, 6).map(x => ({ title: x.title, url: x.url, text: x.content || '' }));
-  }
+const readJson = async r => { const t = await r.text(); return JSON.parse(t.startsWith('{') ? t : t.split('\n').filter(l => l.startsWith('data:')).at(-1).slice(5)); };
+
+// Parallel's free search for personal agents. It is sent the search words and nothing else.
+async function parallel(queries, goal) {
+  const r = await fetch(config.searchApi, {
+    method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'web_search', arguments: { objective: goal || queries[0], search_queries: queries.slice(0, 3) } } }),
+  });
+  if (!r.ok) throw new Error(r.status === 429 ? 'The search service says I have searched too much for now.' : `The search service is not working (${r.status}).`);
+  const { result, error } = await readJson(r);
+  if (error || result.isError) throw new Error('The search service could not run that search.');
+  const found = result.structuredContent?.results || JSON.parse(result.content[0].text).results;
+  return found.map(x => ({ title: (x.title || '').replace(/\s+/g, ' ').trim(), url: x.url, text: (x.excerpts || []).join('\n').trim(), date: x.publish_date || '' }));
+}
+
+async function duckduckgo(query) {
   await open(`https://duckduckgo.com/?q=${encodeURIComponent(query)}&ia=web`);
-  const read = () => evaluate(() => [...document.querySelectorAll('article[data-testid=result]')].slice(0, 6).map(a => ({
+  const read = () => evaluate(() => [...document.querySelectorAll('article[data-testid=result]')].slice(0, 8).map(a => ({
     title: a.querySelector('h2')?.innerText || '', url: a.querySelector('h2 a')?.href || '', text: (a.querySelector('[data-result=snippet]')?.innerText || '').slice(0, 260),
   })));
   let out = await read();
   for (let i = 0; i < 6 && !out.length; i++) { await new Promise(r => setTimeout(r, 700)); out = await read(); }
   if (!out.length && (await snapshot()).blocked) throw new Error(NEEDS_YOU);
   return out;
+}
+
+// One search, or several about the same thing. Results keep their order, best first.
+export async function search(query, goal = '') {
+  const queries = [].concat(query), each = async one => { const out = []; for (const q of queries) out.push(...await one(q)); return out; };
+  if (config.searchUrl) return each(async q => {
+    const r = await fetch(`${config.searchUrl.replace(/\/$/, '')}/search?format=json&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15_000) });
+    return (await r.json()).results.slice(0, 8).map(x => ({ title: x.title, url: x.url, text: x.content || '' }));
+  });
+  if (config.betterSearch) {
+    try { return await parallel(queries, goal); }
+    catch (e) { return each(duckduckgo).catch(() => { throw e; }); }
+  }
+  return each(duckduckgo);
 }
 
 export async function pageText(url, max = 6000) {

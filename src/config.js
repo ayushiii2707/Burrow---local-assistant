@@ -25,7 +25,9 @@ const defaults = {
   watchCalendar: false,
   browserVisible: true,
   stayAwake: false,                 // keep this Mac awake while it is plugged in
-  searchUrl: '',                    // optional SearXNG address; empty = DuckDuckGo
+  betterSearch: true,               // true = Parallel (free, no account); false = DuckDuckGo in Burrow's browser
+  searchApi: 'https://mcp.parallel.ai/mcp',
+  searchUrl: '',                    // your own SearXNG address, used instead of either
   telegramOwner: '',
   telegramApi: 'https://api.telegram.org',
   whatsappApi: 'https://api.whatsapp.com/agent/v1',
