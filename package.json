@@ -1,0 +1,15 @@
+{
+  "name": "burrow-assistant",
+  "version": "0.1.0",
+  "description": "A personal assistant you text, running entirely on your own Mac.",
+  "type": "module",
+  "private": true,
+  "bin": { "burrow": "bin/burrow.js" },
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings bin/burrow.js start",
+    "test": "node --no-warnings --test test/unit.test.js",
+    "test:live": "node --no-warnings test/live.js"
+  },
+  "license": "MIT"
+}
