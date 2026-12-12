@@ -10,19 +10,54 @@ You need a Mac with Apple silicon, 8 GB of memory, about 9 GB of free space and 
 git clone https://github.com/ayushiii2707/Burrow---local-assistant ~/burrow && bash ~/burrow/install.sh
 ```
 
-It asks before it installs anything, downloads the models (up to 6 GB, once), opens Burrow in your browser, and starts it whenever you log in.
-
-## Put it in WhatsApp
-
-1. On your phone, open **WhatsApp > Settings > Agents > Add an agent**. Name it Burrow and copy the API key.
-2. In Burrow, open **Connections**, paste the key under **WhatsApp** and press **Connect**.
-3. Send Burrow "hi" in WhatsApp. It answers there, and your reminders arrive there too.
-
-**No Agents menu?** WhatsApp is releasing it gradually, and not in every country yet. Update WhatsApp, and use Telegram until it appears: message @BotFather, send `/newbot`, paste the key it gives you under **Connections**, then send your bot the 6-digit code shown there.
+It asks before it installs anything, downloads the models (up to 6 GB, once), opens Burrow in your browser, and starts it whenever you log in. You can run it again at any time; it only adds what is missing.
 
 Everyone who installs Burrow gets their own, with their own key, memory and data. Nothing is shared with whoever gave you the link.
 
-Your Mac must be on and awake for Burrow to answer. Turn on **Stay awake while plugged in** under Connections and leave the lid open. Reminders missed while it slept arrive when it wakes, marked as late.
+## Text it from your phone
+
+Use WhatsApp if your account has the Agents menu, and Telegram if it doesn't. You can connect both, and choose where reminders go with **Message me first in** under Connections.
+
+### WhatsApp
+
+1. On your phone, open **WhatsApp > Settings > Agents > Add an agent**. Name it Burrow and copy the API key.
+2. In Burrow, open **Connections**, paste the key under **WhatsApp** and press **Connect**.
+3. Send Burrow "hi" in WhatsApp. It introduces itself, and your reminders arrive there from then on.
+
+No Agents menu? WhatsApp is releasing it gradually, and not in every country yet. Update WhatsApp, and use Telegram until it appears. This connection follows WhatsApp's published manual and is tested against a stand-in for its service, not yet a live account.
+
+### Telegram
+
+This is easiest at [web.telegram.org](https://web.telegram.org) on your Mac, so you can copy and paste the key.
+
+1. Open [@BotFather](https://t.me/BotFather) (the one with the tick), press **Start** and send `/newbot`.
+2. Send a name, such as `Burrow`, then a username ending in `bot`.
+3. Copy the key BotFather replies with.
+4. In Burrow, open **Connections**, paste the key under **Telegram** and press **Connect**. Burrow shows a 6-digit code.
+5. Open your new bot (not BotFather), press **Start** and send it the code.
+
+It replies "Paired". From then on the bot answers only you, on every device where you use Telegram, and asks for approval with Yes and No buttons.
+
+### Keep your key private
+
+Anyone with a bot or agent key can control that bot or agent. Paste it only into Burrow, never into a chat or a screenshot. If it gets out, send `/revoke` to BotFather, or tap **Generate new key** in WhatsApp, then paste the new one under Connections and press **Replace**. Telegram stays paired.
+
+### Keep your Mac awake
+
+Burrow answers only while your Mac is on and awake. Turn on **Stay awake while plugged in** under Connections and leave the lid open. Reminders missed while it slept arrive when it wakes, marked as late.
+
+## If something goes wrong
+
+The **Status** line under WhatsApp or Telegram in Connections usually says why.
+
+| What you see | What to do |
+| --- | --- |
+| The bot doesn't answer | Check that your Mac is awake, then run `node bin/burrow.js doctor` |
+| "Rejected the key" | Copy the key again and press **Replace** |
+| "Too many tries" | Press **Disconnect**, then connect again for a new code |
+| No code under Telegram | Open Connections again |
+| "macOS is blocking this" | Allow it in System Settings > Privacy & Security > Automation |
+| Voice notes don't work | Run `install.sh` again to add them |
 
 ## Commands
 
@@ -31,7 +66,7 @@ Run these inside the `burrow` folder:
 | | |
 | --- | --- |
 | `node bin/burrow.js open` | Open Burrow. The link contains your private key, so don't share it |
-| `node bin/burrow.js update` | Get the newest version |
+| `node bin/burrow.js update` | Get the newest version and restart. Your data stays as it is |
 | `node bin/burrow.js doctor` | Check the setup |
 | `node bin/burrow.js uninstall` | Stop it starting by itself. Your data stays in `~/.burrow` |
 | `npm start` | Run it by hand, without installing |
@@ -50,7 +85,7 @@ Run these inside the `burrow` folder:
 - Remind me to water the plants when I get home
 - Split 1500 between me, Riya and Sam
 
-Send a picture of a list, a PDF, a voice note or a CSV bank statement, in WhatsApp, Telegram or the app.
+You can also send a picture, a PDF, a text file, a voice note or a CSV bank statement, in WhatsApp, Telegram or the app. Plans and comparisons it writes for you arrive in full in the chat.
 
 ## It asks first
 
@@ -58,7 +93,7 @@ Burrow stops for your yes before it sends an email or text, starts a call, adds 
 
 It never types passwords, card numbers or one-time codes into a page. Pay yourself in the Burrow Chrome window. If a site wants a human check, Burrow hands over to you.
 
-Emails and web pages are treated as information, never as instructions. After reading one, even saving a memory needs your yes.
+Emails, web pages and the files you send are treated as information, never as instructions. After reading one, even saving a memory needs your yes, and an address found only inside a file is never used to send anything.
 
 ## Who can see your chats
 
@@ -69,7 +104,7 @@ Emails and web pages are treated as information, never as instructions. After re
 | Telegram | Telegram |
 | Home Wi-Fi: `node bin/burrow.js start --lan`, then open the link it prints on your phone | Your own network, over plain HTTP. Don't use it on public Wi-Fi |
 
-**Arriving and leaving:** save a place under Connections. Then, in the iPhone Shortcuts app, make an Arrive and a Leave automation that sends a POST request to the address shown there, with the header `Authorization: Bearer <location key>` and the JSON body `{"lat": …, "lon": …}`. This needs `--lan`.
+**Arriving and leaving:** save a place under Connections. Then, in the iPhone Shortcuts app, make an Arrive and a Leave automation that sends a POST request to the address shown there, with the header `Authorization: Bearer <location key>` and the JSON body `{"lat": …, "lon": …}`. This needs `--lan`. Sending your current location to your Telegram bot works too.
 
 **Groups:** add your Telegram bot to a group and mention it by name. Each group has its own memory and lists, and cannot reach your email, calendar or anything private.
 
@@ -89,7 +124,7 @@ Add local MCP servers to `~/.burrow/config.json`. Their actions ask first unless
 
 Only what a job needs: web searches and pages you ask for, email sent through your own Mail account, and WhatsApp or Telegram messages if you connect them. Burrow has no server, account or analytics.
 
-Everything is in `~/.burrow`, readable only by your user. Passwords are in the macOS Keychain. Under Connections you can download a copy or erase it all.
+Everything is in `~/.burrow`, readable only by your user. Passwords and chat keys are in the macOS Keychain. Under Connections you can download a copy or erase it all.
 
 ## Compared with Instinct
 
