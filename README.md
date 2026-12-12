@@ -20,18 +20,6 @@ It asks before it installs anything, downloads the models (up to 6 GB, once), op
 
 **No Agents menu?** WhatsApp is releasing it gradually, and not in every country yet. Update WhatsApp, and use Telegram until it appears: message @BotFather, send `/newbot`, paste the key it gives you under **Connections**, then send your bot the 6-digit code shown there.
 
-<details>
-<summary>Testing in WhatsApp through Twilio's sandbox</summary>
-
-Only for trying Burrow out. You write to a shared Twilio number, rejoin every 3 days, and Burrow can only write to you within 24 hours of your last message (reminders it cannot deliver show on your Mac, then arrive when you write again). It needs an upgraded Twilio account, because free trials cannot send custom replies, and Twilio charges for messages. Chats pass through Twilio and Meta, and Meta restricts general AI assistants on this service in most countries.
-
-1. In the [Twilio sandbox page](https://www.twilio.com/console/sms/whatsapp/sandbox), accept the terms and send the `join …` message it shows from your WhatsApp.
-2. Under **Sandbox settings**, clear **When a message comes in**, or Twilio will answer as well.
-3. In Burrow, open **Connections > No Agents menu?**, enter your Account SID and Auth Token, and press **Connect**.
-4. Send the 6-digit code Burrow shows to the Twilio number. Only that phone can use it.
-
-</details>
-
 Everyone who installs Burrow gets their own, with their own key, memory and data. Nothing is shared with whoever gave you the link.
 
 Your Mac must be on and awake for Burrow to answer. Turn on **Stay awake while plugged in** under Connections and leave the lid open. Reminders missed while it slept arrive when it wakes, marked as late.
@@ -79,7 +67,6 @@ Emails and web pages are treated as information, never as instructions. After re
 | Burrow's own app | Nothing. It stays on your Mac |
 | WhatsApp | Meta. WhatsApp says agent chats are not end-to-end encrypted |
 | Telegram | Telegram |
-| Twilio sandbox | Twilio and Meta |
 | Home Wi-Fi: `node bin/burrow.js start --lan`, then open the link it prints on your phone | Your own network, over plain HTTP. Don't use it on public Wi-Fi |
 
 **Arriving and leaving:** save a place under Connections. Then, in the iPhone Shortcuts app, make an Arrive and a Leave automation that sends a POST request to the address shown there, with the header `Authorization: Bearer <location key>` and the JSON body `{"lat": …, "lon": …}`. This needs `--lan`.

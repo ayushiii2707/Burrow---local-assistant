@@ -18,7 +18,6 @@ import * as voice from './voice.js';
 import { readFiles } from './files.js';
 import * as telegram from './channels/telegram.js';
 import * as whatsapp from './channels/whatsapp.js';
-import * as twilio from './channels/twilio.js';
 import { status as plugins } from './mcp.js';
 import { sayRepeat } from './when.js';
 
@@ -67,7 +66,7 @@ const routes = {
       name: config.name, messages: history('web', 80), pending: all("SELECT id, thread, summary, ts FROM approvals WHERE status='pending' ORDER BY id"),
       decided: Object.fromEntries(all("SELECT id, status FROM approvals WHERE status!='pending' ORDER BY id DESC LIMIT 200").map(a => [a.id, a.status])),
       model: { running: !!models, chat: config.chatModel, missing: models ? [config.chatModel, config.visionModel, config.embedModel].filter(m => !models.includes(m) && !models.includes(`${m}:latest`)) : [] },
-      canListen: voice.canListen(), phone: [telegram, whatsapp, twilio].some(c => c.state.status !== 'off'),
+      canListen: voice.canListen(), phone: telegram.state.status !== 'off' || whatsapp.state.status !== 'off',
     };
   },
   'POST /api/message': async (_, d) => {
@@ -90,12 +89,12 @@ const routes = {
   'GET /api/activity': async () => all('SELECT * FROM audit ORDER BY id DESC LIMIT 150'),
   'GET /api/connections': async () => ({
     settings: Object.fromEntries(['name', 'quietFrom', 'quietTo', 'morningBrief', 'watchMail', 'watchCalendar', 'browserVisible', 'stayAwake', 'chatModel', 'lan', 'homeThread'].map(k => [k, config[k]])),
-    telegram: { ...telegram.state, paired: !!config.telegramOwner }, whatsapp: whatsapp.state, twilio: { ...twilio.state, number: config.twilioNumber, thread: config.twilioOwner && `tw:${config.twilioOwner}` }, whatsappThread: one("SELECT thread FROM messages WHERE thread LIKE 'wa:%' ORDER BY id DESC LIMIT 1")?.thread || '',
+    telegram: { ...telegram.state, paired: !!config.telegramOwner }, whatsapp: whatsapp.state, whatsappThread: one("SELECT thread FROM messages WHERE thread LIKE 'wa:%' ORDER BY id DESC LIMIT 1")?.thread || '',
     logins: all('SELECT * FROM logins'), places: all('SELECT * FROM places'), plugins, voice: voice.canListen(),
     location: { token: config.locationToken, urls: config.lan ? addresses().map(a => `http://${a}:${config.port}/api/location`) : [] },
   }),
   'POST /api/settings': async (_, d) => {
-    const rules = { name: v => typeof v === 'string' && v.length < 40, quietFrom: v => v >= 0 && v < 24, quietTo: v => v >= 0 && v < 24, morningBrief: v => v === '' || /^\d\d:\d\d$/.test(v), watchMail: v => typeof v === 'boolean', watchCalendar: v => typeof v === 'boolean', browserVisible: v => typeof v === 'boolean', stayAwake: v => typeof v === 'boolean', homeThread: v => /^(web|tg:-?\d+|wa:.{1,80}|tw:\+\d+)$/.test(v) };
+    const rules = { name: v => typeof v === 'string' && v.length < 40, quietFrom: v => v >= 0 && v < 24, quietTo: v => v >= 0 && v < 24, morningBrief: v => v === '' || /^\d\d:\d\d$/.test(v), watchMail: v => typeof v === 'boolean', watchCalendar: v => typeof v === 'boolean', browserVisible: v => typeof v === 'boolean', stayAwake: v => typeof v === 'boolean', homeThread: v => /^(web|tg:-?\d+|wa:.{1,80})$/.test(v) };
     for (const [k, v] of Object.entries(d)) if (!rules[k]?.(v)) throw fail(400, `"${k}" is not a setting I can change to that.`);
     if (d.watchMail) await mac.mailRecent(1);                    // brings up the macOS permission question now
     if (d.watchCalendar) await mac.events(new Date(), new Date(Date.now() + 36e5));
@@ -104,21 +103,11 @@ const routes = {
     return { ok: true };
   },
   'POST /api/channel': async (_, d) => {
-    const ch = { telegram, whatsapp, twilio }[d.which], key = String(d.key || '').trim();
+    const ch = { telegram, whatsapp }[d.which];
     if (!ch) throw fail(400, 'Unknown channel.');
-    const number = String(d.number || '').replace(/[^\d+]/g, '') || '+14155238886';
-    if (d.which === 'twilio' && key && !/^AC[0-9a-f]{32}:\S{20,100}$/i.test(key)) throw fail(400, 'The Account SID starts with AC and has 34 characters. The Auth Token is next to it in the Twilio Console.');
-    if (d.which === 'twilio' && key && !/^\+\d{8,15}$/.test(number)) throw fail(400, 'Write the Twilio number with its country code, like +14155238886.');
     ch.stop();
-    // A new key means a new bot or agent, so forget the old one's place in the conversation.
-    if (d.which === 'whatsapp') run("DELETE FROM kv WHERE key IN ('wa:offset','wa:last')");
-    if (d.which === 'twilio') { run("DELETE FROM kv WHERE key LIKE 'tw:%'"); saveConfig({ twilioOwner: '', twilioNumber: number }); }
-    if (key) vaultSet(d.which, key);
-    else {
-      vaultDelete(d.which);
-      if (d.which === 'telegram') saveConfig({ telegramOwner: '' });
-      if (config.homeThread.startsWith({ telegram: 'tg:', whatsapp: 'wa:', twilio: 'tw:' }[d.which])) saveConfig({ homeThread: 'web' });
-    }
+    if (d.which === 'whatsapp') run("DELETE FROM kv WHERE key IN ('wa:offset','wa:last')");   // a new key is a new agent
+    if (d.key) vaultSet(d.which, String(d.key).trim()); else { vaultDelete(d.which); if (d.which === 'telegram') saveConfig({ telegramOwner: '' }); if (config.homeThread.startsWith(d.which === 'telegram' ? 'tg:' : 'wa:')) saveConfig({ homeThread: 'web' }); }
     ch.start();
     return { ok: true };
   },
@@ -141,13 +130,13 @@ const routes = {
   'POST /api/erase': async (_, d) => {
     if (d.confirm !== 'erase everything') throw fail(400, 'Type "erase everything" to confirm.');
     for (const l of all('SELECT site FROM logins')) vaultDelete(`login:${l.site}`);
-    for (const c of [telegram, whatsapp, twilio]) c.stop();
-    for (const k of ['telegram', 'whatsapp', 'twilio']) vaultDelete(k);
+    for (const c of [telegram, whatsapp]) c.stop();
+    vaultDelete('telegram'); vaultDelete('whatsapp');
     for (const t of ['messages', 'memories', 'jobs', 'approvals', 'items', 'places', 'txns', 'pages', 'logins', 'audit', 'kv']) db.exec(`DELETE FROM ${t}`);
     db.exec('VACUUM'); db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     for (const f of readdirSync(join(HOME, 'files'))) rmSync(join(HOME, 'files', f), { force: true });
     rmSync(join(HOME, 'chrome'), { recursive: true, force: true });
-    saveConfig({ telegramOwner: '', twilioOwner: '', homeThread: 'web', name: '', watchMail: false, watchCalendar: false });
+    saveConfig({ telegramOwner: '', homeThread: 'web', name: '', watchMail: false, watchCalendar: false });
     return { ok: true };
   },
 };

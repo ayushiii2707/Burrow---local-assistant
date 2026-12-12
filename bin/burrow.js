@@ -23,14 +23,14 @@ if (cmd === 'start') {
   const { startServer, addresses } = await import('../src/server.js');
   const { startScheduler } = await import('../src/scheduler.js');
   const { startPlugins } = await import('../src/mcp.js');
-  const telegram = await import('../src/channels/telegram.js'), whatsapp = await import('../src/channels/whatsapp.js'), twilio = await import('../src/channels/twilio.js');
+  const telegram = await import('../src/channels/telegram.js'), whatsapp = await import('../src/channels/whatsapp.js');
   if (await ensureOllama()) {
     const have = await installedModels();
     for (const m of [config.chatModel, config.visionModel, config.embedModel]) if (!have.includes(m) && !have.includes(`${m}:latest`)) console.log(`Missing model. Run:  ollama pull ${m}`);
   } else console.log('Ollama is not running. Install it from https://ollama.com, then start Burrow again.');
   try { await startServer(); } catch (e) { console.error(e.code === 'EADDRINUSE' ? `Burrow is already running, or port ${config.port} is taken.` : e.message); process.exit(1); }
   (await import('../src/mac.js')).stayAwake(config.stayAwake);
-  startScheduler(); startPlugins(); telegram.start(); whatsapp.start(); twilio.start();
+  startScheduler(); startPlugins(); telegram.start(); whatsapp.start();
   console.log(`\nBurrow is running. Open:\n  ${link()}\n`);
   if (config.lan) for (const a of addresses()) console.log(`On your phone (same Wi-Fi):\n  http://${a}:${config.port}/#${config.token}\n`);
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));
