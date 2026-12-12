@@ -7,6 +7,7 @@ import { vaultGet } from '../vault.js';
 import { bus, receive, decide } from '../agent.js';
 import { listen } from '../voice.js';
 import { readFiles, forChat } from '../files.js';
+import { pieces, telegramHtml } from './format.js';
 
 export const state = { status: 'off', bot: '', code: '' };
 let run = 0, tries = 0;
@@ -26,8 +27,8 @@ const file = async id => {
   return Buffer.from(await r.arrayBuffer());
 };
 const post = async (chat, text, extra = {}) => {
-  const parts = text.match(/[\s\S]{1,4000}/g) || [];
-  for (const [i, part] of parts.entries()) await api('sendMessage', { chat_id: chat, text: part, ...(i === parts.length - 1 && extra) }).catch(e => { state.status = `could not send: ${e.message}`; });
+  const parts = pieces(text);
+  for (const [i, part] of parts.entries()) await api('sendMessage', { chat_id: chat, text: telegramHtml(part), parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(i === parts.length - 1 && extra) }).catch(e => { state.status = `could not send: ${e.message}`; });
 };
 
 async function handle(u) {
@@ -59,7 +60,9 @@ async function handle(u) {
     if (!text.toLowerCase().includes(`@${state.bot.toLowerCase()}`) && m.reply_to_message?.from?.username !== state.bot) return;
     text = text.replace(new RegExp(`@${state.bot}`, 'ig'), '').trim();
   }
-  api('sendChatAction', { chat_id: m.chat.id, action: 'typing' }).catch(() => {});
+  const typing = () => api('sendChatAction', { chat_id: m.chat.id, action: 'typing' }).catch(() => {});
+  typing();
+  const timer = setInterval(typing, 4500);                                    // Telegram clears it after five seconds
   try {
     const sent = m.photo ? { file_id: m.photo.at(-1).file_id, file_name: 'picture.jpg', mime_type: 'image/jpeg' } : m.document;
     if (sent) {
@@ -69,7 +72,7 @@ async function handle(u) {
     if (m.voice) text = await listen(await file(m.voice.file_id));
     if (m.location && !group) { const { moved } = await import('../scheduler.js'); moved(m.location.latitude, m.location.longitude); return; }
     if (text || images.length || docs) await receive({ thread: PREFIX + m.chat.id, text, images, docs, group, who: m.from.first_name });
-  } catch (e) { post(m.chat.id, e.message); }
+  } catch (e) { post(m.chat.id, e.message); } finally { clearInterval(timer); }
 }
 
 export async function start() {

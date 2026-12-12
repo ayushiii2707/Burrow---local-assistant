@@ -7,6 +7,7 @@ import { vaultGet } from '../vault.js';
 import { bus, receive } from '../agent.js';
 import { listen } from '../voice.js';
 import { readFiles, forChat } from '../files.js';
+import { pieces } from './format.js';
 
 export const state = { status: 'off' };
 let run = 0;
@@ -32,12 +33,12 @@ let sending = Promise.resolve();
 const sent = [];
 export function send(to, text) {
   sending = sending.then(async () => {
-    for (let i = 0; i < text.length; i += 4000) {
+    for (const part of pieces(text, 4000)) {
       for (let attempt = 0; attempt < 4; attempt++) {
         while (sent.length && Date.now() - sent[0] > 60_000) sent.shift();
         if (sent.length >= 11) await sleep(60_000 - (Date.now() - sent[0]));
         sent.push(Date.now());
-        try { await api('/messages', { body: { messaging_product: 'whatsapp', to, type: 'text', text: { body: text.slice(i, i + 4000) } } }); break; }
+        try { await api('/messages', { body: { messaging_product: 'whatsapp', to, type: 'text', text: { body: part } } }); break; }
         catch (e) {
           // Only retry when the manual says the message was certainly not sent; otherwise you could get it twice.
           if (e.status !== 429 && e.code !== 131016) throw e;

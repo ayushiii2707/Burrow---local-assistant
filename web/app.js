@@ -19,6 +19,9 @@ const time = ts => new Date(ts).toLocaleString('en-IN', { weekday: 'short', day:
 let decided = {}, lastTs = 0, files = [], heard = null;
 const log = $('#log');
 function linkify(text) {
+  return text.split(/((?<=^|[\s(])\*(?=\S)[^*\n]{1,200}(?<=\S)\*(?=[\s.,:;!?)]|$))/m).flatMap((t, i) => (i % 2 ? h('strong', {}, t.slice(1, -1)) : links(t)));
+}
+function links(text) {
   return text.split(/(https?:\/\/[^\s<>"]+|\/p\/[\w-]+)/).map((p, i) => (i % 2 ? h('a', { href: p, target: '_blank', rel: 'noreferrer' }, p.startsWith('/p/') ? 'Open the page' : p) : p));
 }
 function show(m) {
@@ -178,6 +181,7 @@ const views = {
       h('h2', {}, 'You'), h('form', { className: 'fields', onsubmit: save(() => api('POST', 'settings', { name: name.value, morningBrief: brief.value, quietFrom: +qf.value, quietTo: +qt.value, homeThread: target.value })) },
         h('label', {}, 'Your name', name), h('label', {}, 'Morning brief at', brief), h('label', {}, 'Quiet from (hour)', qf), h('label', {}, 'Quiet until (hour)', qt), h('label', {}, 'Message me first in', target), h('button', { className: 'go' }, 'Save')),
       h('h2', {}, 'This Mac'), check('watchMail', 'Watch my mail', 'Uses the Mail app. Tells you about bills, travel changes and things that need a reply.'), check('watchCalendar', 'Watch my calendar', 'Uses the Calendar app. Warns you before events and adds them to the morning brief.'), check('browserVisible', "Show Burrow's Chrome window", 'Applies the next time it opens. Keep it on if you want to sign in to sites yourself.'), check('stayAwake', 'Stay awake while plugged in', 'Burrow cannot answer your phone while this Mac sleeps. Leave the lid open.'),
+      check('betterSearch', 'Better web search', 'Uses Parallel, a free search service. It is sent only your search words, and may keep them to improve its service. Turn this off to use DuckDuckGo, which often blocks Burrow.'),
       h('h2', {}, 'WhatsApp'), h('p', {}, `Status: ${c.whatsapp.status}`), ...channel('whatsapp', wOn, 'On your phone, open WhatsApp > Settings > Agents > Add an agent. Name it Burrow, copy its API key and paste it here. Then send it "hi" in WhatsApp. WhatsApp is still rolling this out, so if you have no Agents menu, update WhatsApp or use Telegram for now. These chats pass through Meta and are not end-to-end encrypted.'),
       h('h2', {}, 'Telegram'), h('p', {}, `Status: ${c.telegram.status}`), c.telegram.code && h('div', { className: 'warn' }, `Open @${c.telegram.bot || 'your bot'} in Telegram and send: ${c.telegram.code}`), ...channel('telegram', tOn, 'Message @BotFather, send /newbot, and paste the key it gives you. Add the bot to a group to share it. These chats pass through Telegram.'),
       h('h2', {}, 'Saved logins'), h('p', { className: 'small soft' }, 'Kept in your Mac Keychain. The model never sees them, and Burrow asks each time before filling one in.'), list(c.logins.map(l => row(l.site, l.username, 'Delete', drop(`login-vault?site=${l.site}`, 'connections'))), ''),

@@ -88,13 +88,13 @@ const routes = {
   'DELETE /api/pages': async q => { run('DELETE FROM pages WHERE slug=?', q.get('slug')); return { ok: true }; },
   'GET /api/activity': async () => all('SELECT * FROM audit ORDER BY id DESC LIMIT 150'),
   'GET /api/connections': async () => ({
-    settings: Object.fromEntries(['name', 'quietFrom', 'quietTo', 'morningBrief', 'watchMail', 'watchCalendar', 'browserVisible', 'stayAwake', 'chatModel', 'lan', 'homeThread'].map(k => [k, config[k]])),
+    settings: Object.fromEntries(['name', 'quietFrom', 'quietTo', 'morningBrief', 'watchMail', 'watchCalendar', 'browserVisible', 'stayAwake', 'betterSearch', 'chatModel', 'lan', 'homeThread'].map(k => [k, config[k]])),
     telegram: { ...telegram.state, paired: !!config.telegramOwner }, whatsapp: whatsapp.state, whatsappThread: one("SELECT thread FROM messages WHERE thread LIKE 'wa:%' ORDER BY id DESC LIMIT 1")?.thread || '',
     logins: all('SELECT * FROM logins'), places: all('SELECT * FROM places'), plugins, voice: voice.canListen(),
     location: { token: config.locationToken, urls: config.lan ? addresses().map(a => `http://${a}:${config.port}/api/location`) : [] },
   }),
   'POST /api/settings': async (_, d) => {
-    const rules = { name: v => typeof v === 'string' && v.length < 40, quietFrom: v => v >= 0 && v < 24, quietTo: v => v >= 0 && v < 24, morningBrief: v => v === '' || /^\d\d:\d\d$/.test(v), watchMail: v => typeof v === 'boolean', watchCalendar: v => typeof v === 'boolean', browserVisible: v => typeof v === 'boolean', stayAwake: v => typeof v === 'boolean', homeThread: v => /^(web|tg:-?\d+|wa:.{1,80})$/.test(v) };
+    const rules = { name: v => typeof v === 'string' && v.length < 40, quietFrom: v => v >= 0 && v < 24, quietTo: v => v >= 0 && v < 24, morningBrief: v => v === '' || /^\d\d:\d\d$/.test(v), watchMail: v => typeof v === 'boolean', watchCalendar: v => typeof v === 'boolean', browserVisible: v => typeof v === 'boolean', stayAwake: v => typeof v === 'boolean', betterSearch: v => typeof v === 'boolean', homeThread: v => /^(web|tg:-?\d+|wa:.{1,80})$/.test(v) };
     for (const [k, v] of Object.entries(d)) if (!rules[k]?.(v)) throw fail(400, `"${k}" is not a setting I can change to that.`);
     if (d.watchMail) await mac.mailRecent(1);                    // brings up the macOS permission question now
     if (d.watchCalendar) await mac.events(new Date(), new Date(Date.now() + 36e5));
