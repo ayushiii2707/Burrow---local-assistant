@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Burrow</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav id="nav" aria-label="Sections">
+  <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span>Burrow</span></div>
+  <button data-view="chat" aria-current="page">Chat</button>
+  <button data-view="plans">Plans</button>
+  <button data-view="memory">Memory</button>
+  <button data-view="money">Money</button>
+  <button data-view="pages">Pages</button>
+  <button data-view="connections">Connections</button>
+  <button data-view="activity">Activity</button>
+  <p id="status" role="status"></p>
+</nav>
+<main>
+  <section id="chat">
+    <div id="log" role="log" aria-live="polite"></div>
+    <div id="chips"></div>
+    <form id="form">
+      <label class="icon" title="Attach a picture, PDF or bank CSV"><input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.csv,.txt,.md"><span aria-hidden="true">+</span><span class="sr">Attach a file</span></label>
+      <textarea id="text" rows="1" placeholder="Text Burrow" aria-label="Message"></textarea>
+      <button type="button" id="call" class="icon" title="Talk out loud" hidden>Talk</button>
+      <button id="send">Send</button>
+    </form>
+  </section>
+  <section id="panel" hidden></section>
+</main>
+<dialog id="login"><form method="dialog"><h2>Open Burrow</h2><p>Use the full link that Burrow printed when it started, or paste your key here.</p><input id="key" type="password" autocomplete="off" aria-label="Key"><button id="unlock">Open</button><p class="bad" id="loginbad"></p></form></dialog>
+<dialog id="talk"><div id="orb"></div><p id="talktext">Listening…</p><button id="hang">Stop</button></dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
